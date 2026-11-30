@@ -157,6 +157,23 @@ SELECT date_trunc('year', issue_d)::date AS issue_year,
  ORDER BY issue_year;
 ```
 
+## Findings — window functions (P2A step 2)
+
+Default = `Charged Off` or `Default`, measured over completed loans. Queries 01 and 04 use
+**matured vintages only** (36-month loans issued before 2016, all due by end-2018), so every
+year has had time to finish; later vintages are mostly still running in this snapshot.
+
+| # | Query | Business answer |
+|---|---|---|
+| 01 | [`default_rate_by_grade_year`](finance/sql/analysis/01_default_rate_by_grade_year.sql) — `RANK`, `LAG`, named `WINDOW` | Grades ranked risk well: default rates rose from about 5–7% for grade A to 30–40% for grade G. The years where observed risk broke grade order (2008, 2012) were mostly grade-year groups under 100 loans. |
+| 02 | [`monthly_originations`](finance/sql/analysis/02_monthly_originations.sql) — running total, 12-month moving average (`ROWS BETWEEN`), YTD | Monthly lending grew about 11x from 2012 to 2018: the 12-month average rose from $60M to $661M. |
+| 03 | [`yearly_total_growth`](finance/sql/analysis/03_yearly_total_growth.sql) — `LAG` over an aggregate | Growth was explosive through 2015 (+176% in 2013, about +80% a year in 2014–15), stalled in 2016–17 (−0.3%, +2.9%), and recovered to +20.5% in 2018. Average loan size rose from about $13.5k to $16.0k. |
+| 04 | [`purpose_risk_rank`](finance/sql/analysis/04_purpose_risk_rank.sql) — `DENSE_RANK`, `NTILE`, loan-weighted `SUM() OVER ()` | Small-business loans were the riskiest purpose (22.8% default, about 8.9 points above the 13.9% overall rate) but were priced no higher than moving loans that defaulted 3.6 points less. Pricing broadly tracked risk; small business looks underpriced and weddings overpriced. |
+
+**Caveats:** purpose-level rates also reflect each purpose's grade mix and issue years, so a fair
+pricing comparison would compare purposes within the same grade (planned for P4A). The overall
+rate in query 04 covers purposes with at least 1,000 matured loans.
+
 ## Layout
 
 ```
@@ -165,6 +182,7 @@ finance/sql/
   00_smoke_test.sql          connection check
   01_create_loans.sql        public.loans DDL, constraints, column comments
   02_index_loans.sql         secondary indexes, run after COPY
+  analysis/                  step 2 window-function queries (01–04), see Findings
 finance/scripts/
   load_loans.py              the loader
 data/raw/                    source archives (gitignored)
