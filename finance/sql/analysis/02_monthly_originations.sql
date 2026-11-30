@@ -9,8 +9,7 @@ WITH monthly AS (
 SELECT month, loans, volume,
        -- running total of volume since the first month        → cumulative_volume
        SUM(volume) OVER (ORDER BY month) AS cumulative_volume,
-       -- 12-month moving average of volume (this + 11 before) → volume_12m_avg
-       ROUND(AVG(volume) OVER (ORDER BY month ROWS BETWEEN 11 PRECEDING AND CURRENT ROW),0) AS volume_12m_avg,
+       -- 12-month moving average of volume (this + 11 before) in millions → volume_12m_avg
        ROUND(AVG(volume) OVER (ORDER BY month ROWS BETWEEN 11 PRECEDING AND CURRENT ROW) / 1e6, 1) AS volume_12m_avg_m,
        -- year-to-date volume that restarts every January      → ytd_volume
        SUM(volume) OVER (PARTITION BY EXTRACT(YEAR FROM month) ORDER BY month) AS ytd_volume
