@@ -203,6 +203,20 @@ Tested ([`test_procedures.sql`](finance/sql/procedures/test_procedures.sql)): a 
 (Jun 2007–Dec 2018) that reconcile with `loans` (2,260,668 loans; January 2012 matches query 02). After a simulated
 failure the summary still had 139 rows with the previous `refreshed_at`, and the log showed the run as `failed`.
 
+## Trigger (P2A step 5)
+
+[`trg_loans_status_audit`](finance/sql/triggers/02_trg_loan_status_audit.sql) writes one row to
+[`loan_status_audit`](finance/sql/triggers/01_create_loan_status_audit.sql) for every change to `loans.loan_status`:
+loan id, old and new status, time and database user. It is an `AFTER UPDATE OF loan_status … FOR EACH ROW` trigger
+with `WHEN (OLD.loan_status IS DISTINCT FROM NEW.loan_status)`, so updates that don't change the status are skipped.
+
+Tested ([`test_triggers.sql`](finance/sql/triggers/test_triggers.sql)): a real change is logged; a same-value update is
+not; a rolled-back update leaves no audit row (the trigger runs inside the caller's transaction); a 3-row update writes
+3 audit rows. All test loans were restored (878,317 `Current` loans before and after).
+
+Notes: the audit table has no foreign key to `loans`, so the history outlives the loan rows. Reloading with the loader
+drops and recreates `loans`, which **drops the trigger with it**, so rerun `02_trg_loan_status_audit.sql` after a reload.
+
 ## Layout
 
 ```
@@ -214,6 +228,7 @@ finance/sql/
   analysis/                  window-function queries (01–04), see Findings (step 2)
   functions/                 reusable SQL functions + tests (step 3)
   procedures/                monthly summary procedure, its tables and tests (step 4)
+  triggers/                  loan-status audit table, trigger and tests (step 5)
 finance/scripts/
   load_loans.py              the loader
 data/raw/                    source archives (gitignored)
