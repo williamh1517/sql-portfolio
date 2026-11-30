@@ -186,6 +186,23 @@ Credit score strongly predicted default: loans in the Fair band (660–669, Lend
 at 19.2% vs 3.5% for Exceptional (800+), about 5.5x, and interest rates followed the same order. Median payment-to-income
 was nearly flat across bands (5.5–7.3%), so the risk gap reflects credit history rather than payment burden.
 
+## Stored procedure (P2A step 4)
+
+[`sp_refresh_monthly_summary()`](finance/sql/procedures/02_sp_refresh_monthly_summary.sql) rebuilds
+[`monthly_portfolio_summary`](finance/sql/procedures/01_create_summary_tables.sql) (one row per issue month:
+loans, volume, average rate, completed loans, default rate) and records every run in `procedure_log`.
+
+Design:
+- **Log first, commit, then work.** The "running" log row is committed before the refresh, so it survives a failure.
+- **The refresh runs in a block with an `EXCEPTION` handler.** Any error undoes the uncommitted `DELETE` and
+  `INSERT`, so the summary keeps its last good version; the handler marks the run `failed` with the error message.
+- **Sanity check:** an empty result raises an error instead of publishing an empty summary.
+- **`p_simulate_failure => true`** forces an error after the insert, to test the rollback.
+
+Tested ([`test_procedures.sql`](finance/sql/procedures/test_procedures.sql)): a normal run wrote 139 months
+(Jun 2007–Dec 2018) that reconcile with `loans` (2,260,668 loans; January 2012 matches query 02). After a simulated
+failure the summary still had 139 rows with the previous `refreshed_at`, and the log showed the run as `failed`.
+
 ## Layout
 
 ```
@@ -194,8 +211,9 @@ finance/sql/
   00_smoke_test.sql          connection check
   01_create_loans.sql        public.loans DDL, constraints, column comments
   02_index_loans.sql         secondary indexes, run after COPY
-  analysis/                  step 2 window-function queries (01–04), see Findings
+  analysis/                  window-function queries (01–04), see Findings (step 2)
   functions/                 reusable SQL functions + tests (step 3)
+  procedures/                monthly summary procedure, its tables and tests (step 4)
 finance/scripts/
   load_loans.py              the loader
 data/raw/                    source archives (gitignored)
