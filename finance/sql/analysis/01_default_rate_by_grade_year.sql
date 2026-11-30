@@ -1,4 +1,7 @@
 -- Business question: How does default risk differ by grade, and is it changing over time?
+-- Scope: matured vintages only (36-month loans issued before 2016, all due by end-2018),
+-- so every vintage has had time to finish. Default = Charged Off or Default, over completed loans.
+
 WITH completed AS (
     SELECT grade,
            EXTRACT(YEAR FROM issue_d)::int AS issue_year,
@@ -17,11 +20,12 @@ by_grade_year AS (
 )
 SELECT issue_year, grade, loans,
        ROUND(100 * default_rate, 2) AS default_rate_pct,
-       -- TODO 1: rank the grades within each year, riskiest = 1
-    --    RANK() OVER (PARTITION BY issue_year ORDER BY grade DESC) AS risk,
+       -- rank by grades
+       -- RANK() OVER (PARTITION BY issue_year ORDER BY grade DESC) AS risk,
+       -- rank the grades within each year, riskiest = 1
        RANK() OVER (PARTITION BY issue_year ORDER BY default_rate DESC) AS risk,
        loans < 100 AS small_sample,
-       -- TODO 2: change in default_rate_pct vs the SAME grade the year before
+       -- change in default_rate_pct vs the SAME grade the year before
        ROUND(100*(default_rate - LAG(default_rate) OVER (PARTITION BY grade ORDER BY issue_year)),2) AS pct_change
 FROM by_grade_year
 -- WINDOW w AS (PARTITION BY grade ORDER BY issue_year)
