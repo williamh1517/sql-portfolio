@@ -174,6 +174,18 @@ year has had time to finish; later vintages are mostly still running in this sna
 pricing comparison would compare purposes within the same grade (planned for P4A). The overall
 rate in query 04 covers purposes with at least 1,000 matured loans.
 
+## Functions (P2A step 3)
+
+| Function | What it does | Tested by |
+|---|---|---|
+| [`fn_monthly_payment(amount, annual_rate_pct, term_months)`](finance/sql/functions/01_fn_monthly_payment.sql) | Fixed-rate amortizing payment, `SQL`, `IMMUTABLE`; handles a 0% rate | Matches Lending Club's `installment` on 2,260,668 loans: average miss $0.018, only 861 (0.04%) off by more than $1 |
+| [`fn_fico_band(score)`](finance/sql/functions/02_fn_fico_band.sql) | FICO's published bands, `PL/pgSQL`; NULL → NULL, a score outside 300–850 raises an error | Edge tests at every band boundary ([`test_functions.sql`](finance/sql/functions/test_functions.sql)) |
+
+**Query 05 — [`default_by_fico_band`](finance/sql/analysis/05_default_by_fico_band.sql)** (matured 36-month loans, pre-2016):
+Credit score strongly predicted default: loans in the Fair band (660–669, Lending Club's minimum) defaulted
+at 19.2% vs 3.5% for Exceptional (800+), about 5.5x, and interest rates followed the same order. Median payment-to-income
+was nearly flat across bands (5.5–7.3%), so the risk gap reflects credit history rather than payment burden.
+
 ## Layout
 
 ```
@@ -183,6 +195,7 @@ finance/sql/
   01_create_loans.sql        public.loans DDL, constraints, column comments
   02_index_loans.sql         secondary indexes, run after COPY
   analysis/                  step 2 window-function queries (01–04), see Findings
+  functions/                 reusable SQL functions + tests (step 3)
 finance/scripts/
   load_loans.py              the loader
 data/raw/                    source archives (gitignored)
